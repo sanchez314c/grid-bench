@@ -10,3 +10,8 @@ release/
 coverage/
 .vscode/
 .idea/
+archive/
+.env.*
+!.env.example
+.venv/
+venv/
