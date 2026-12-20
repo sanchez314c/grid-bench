@@ -179,13 +179,90 @@ CREATE TABLE settings (
 
 ---
 
-## 7. Success Metrics
+## 7. File Manifest
+
+| File | Lines | Purpose |
+|------|-------|---------|
+| `electron/main.ts` | 73 | Electron main process, window creation, lifecycle |
+| `electron/preload.ts` | 96 | contextBridge typed API surface |
+| `electron/ipc-handlers.ts` | 144 | All IPC channel handlers (DB, settings, providers, chat) |
+| `src/main.tsx` | 10 | React entry point |
+| `src/App.tsx` | 141 | Root layout, keyboard shortcuts, model discovery |
+| `src/index.css` | 421 | Full design system (tokens, glass, cards, inputs, etc.) |
+| `src/types/index.ts` | 131 | All shared types (Provider, ModelInfo, Session, IPC API) |
+| `src/lib/db.ts` | 242 | SQLite via better-sqlite3 (sessions, responses, settings) |
+| `src/lib/errors.ts` | 95 | Error hierarchy (Provider/Model/Validation errors) |
+| `src/services/ollama.ts` | 113 | Ollama client (discovery + streaming chat) |
+| `src/services/betterclaw.ts` | 131 | BetterClaw client (OpenAI-compat streaming) |
+| `src/services/claudeProxy.ts` | 148 | Claude-Proxy client (Anthropic-compat streaming) |
+| `src/stores/benchmarkStore.ts` | 214 | Zustand store: sessions, models, outputs, history |
+| `src/stores/settingsStore.ts` | 66 | Zustand store: provider URLs, defaults |
+| `src/components/TitleBar.tsx` | 88 | Custom frameless titlebar + window controls |
+| `src/components/ModelSelector.tsx` | 211 | Left sidebar, provider-grouped model checkboxes |
+| `src/components/PromptPanel.tsx` | 223 | System/user prompt input, run/abort/reset actions |
+| `src/components/OutputPanel.tsx` | 218 | Per-model streaming output cards w/ metrics |
+| `src/components/HistoryPanel.tsx` | 204 | Collapsible drawer, session list, search, delete |
+| `src/components/ComparisonView.tsx` | 174 | Modal: tabbed view of past session responses |
+| `src/components/SettingsModal.tsx` | 180 | Provider endpoint + default config editor |
+| `src/components/AboutModal.tsx` | 116 | App info, version, feature grid |
+| `src/components/StatusBar.tsx` | 41 | Bottom bar: status, model count, session ID |
+| **Total source** | **~3,489** | Excluding tests, config, lockfile |
+
+### Tests
+
+| File | Lines | Coverage |
+|------|-------|----------|
+| `src/services/ollama.test.ts` | 53 | Ollama discovery + streaming |
+| `src/stores/benchmarkStore.test.ts` | 171 | Store actions, session lifecycle |
+| `src/stores/settingsStore.test.ts` | 42 | Settings load/save |
+| `e2e/app.spec.ts` | 88 | Playwright E2E smoke test |
+
+---
+
+## 8. Architecture Diagram
+
+```
+Renderer (React 19)                    Main Process (Node.js)
++---------------------------+          +---------------------------+
+| App.tsx                   |          | main.ts                   |
+|  +-- TitleBar             |   IPC    |  +-- createWindow()       |
+|  +-- ModelSelector        | <------> |  +-- registerIpcHandlers()|
+|  +-- PromptPanel          |          |      +-- db:save-session  |
+|  +-- OutputPanel          |          |      +-- db:get-sessions  |
+|  +-- HistoryPanel         |          |      +-- provider:discover|
+|  +-- ComparisonView       |          |      +-- provider:chat    |
+|  +-- SettingsModal        |          |      +-- settings:get/set |
+|  +-- AboutModal           |          |                           |
+|  +-- StatusBar            |          | ipc-handlers.ts           |
+|                           |          |  +-- ollama.ts  (fetch)   |
+| benchmarkStore (Zustand)  |          |  +-- betterclaw.ts (SSE)  |
+| settingsStore  (Zustand)  |          |  +-- claudeProxy.ts (SSE) |
++---------------------------+          |  +-- db.ts (better-sqlite3)|
+                                       +---------------------------+
+
+Data Flow:
+  User prompt -> benchmarkStore.startSession()
+    -> preload.chatStream(params, onChunk)
+      -> ipcMain 'provider:chat'
+        -> ollamaStream / betterclawStream / claudeProxyStream
+          -> SSE chunks sent back via ipcRenderer events
+            -> benchmarkStore.updateOutput()
+              -> React re-render (streaming output cards)
+
+  On completion:
+    -> benchmarkStore.finalizeOutput()
+    -> preload.saveSession() -> db.saveSession() -> SQLite
+```
+
+---
+
+## 9. Success Metrics
 
 - [ ] Connects to Ollama, BetterClaw, Claude-Proxy on first launch
 - [ ] Runs prompt against 3+ models simultaneously with < 500ms overhead
 - [ ] All 6 UI panels render correctly at 1920x1080 and 2560x1440
 - [ ] Session saves and re-loads correctly from SQLite
-- [ ] Builds to `.exe` that runs on a clean Windows machine
+- [ ] Builds to `.exe` and `.AppImage` that run standalone
 - [ ] Zero TypeScript errors, zero ESLint errors
 - [ ] All tests pass (unit + E2E)
 - [ ] No hardcoded secrets, no XSS vectors

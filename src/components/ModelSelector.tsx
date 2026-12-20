@@ -31,7 +31,7 @@ interface ProviderGroupProps {
   selected: Set<string>
   onToggle: (id: string) => void
   onSelectAll: (ids: string[]) => void
-  onDeselectAll: () => void
+  onDeselectAll: (ids: string[]) => void
 }
 
 function ProviderGroup({ provider, models, selected, onToggle, onSelectAll, onDeselectAll }: ProviderGroupProps) {
@@ -40,31 +40,18 @@ function ProviderGroup({ provider, models, selected, onToggle, onSelectAll, onDe
   const someSelected = models.some((m) => selected.has(m.id))
 
   const handleGroupToggle = () => {
-    if (allSelected) onDeselectAll()
-    else onSelectAll(models.map((m) => m.id))
+    const ids = models.map((m) => m.id)
+    if (allSelected) onDeselectAll(ids)
+    else onSelectAll(ids)
   }
 
   return (
     <div style={{ marginBottom: 4 }}>
       {/* Group header */}
       <button
+        className="provider-group-btn"
         onClick={() => setOpen((v) => !v)}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-          width: '100%',
-          padding: '5px 8px',
-          background: 'transparent',
-          border: 'none',
-          cursor: 'pointer',
-          color: 'var(--color-muted)',
-          fontSize: 11,
-          fontWeight: 600,
-          textTransform: 'uppercase',
-          letterSpacing: '0.08em',
-          borderRadius: 4,
-        }}
+        aria-expanded={open}
       >
         {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
         <span>{PROVIDER_ICONS[provider]}</span>
@@ -183,14 +170,27 @@ export function ModelSelector() {
       </div>
 
       {modelsLoading && availableModels.length === 0 && (
-        <div style={{ padding: '24px 12px', textAlign: 'center', color: 'var(--color-muted)', fontSize: 12 }}>
-          Discovering models...
+        <div className="loading-state" style={{ flexDirection: 'column', gap: 10 }}>
+          <Loader2 size={18} className="animate-spin" style={{ color: 'var(--color-accent)' }} />
+          <span>Discovering models...</span>
+          <div style={{ width: '80%', display: 'flex', flexDirection: 'column', gap: 6, marginTop: 4 }}>
+            {[90, 70, 80].map((w, i) => (
+              <div key={i} className="skeleton" style={{ height: 28, width: `${w}%` }} />
+            ))}
+          </div>
         </div>
       )}
 
       {!modelsLoading && availableModels.length === 0 && (
-        <div style={{ padding: '24px 12px', textAlign: 'center', color: 'var(--color-muted)', fontSize: 12 }}>
-          No providers detected.{' '}
+        <div className="empty-state">
+          <div className="empty-state-icon">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <circle cx="12" cy="12" r="9"/>
+              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
+              <circle cx="12" cy="17" r=".5" fill="currentColor"/>
+            </svg>
+          </div>
+          <span style={{ color: 'var(--color-text)', fontSize: 12, fontWeight: 500 }}>No providers detected</span>
           <span style={{ fontSize: 11 }}>Check Settings to configure endpoints.</span>
         </div>
       )}
@@ -203,7 +203,7 @@ export function ModelSelector() {
           selected={selectedModelIds}
           onToggle={toggleModel}
           onSelectAll={selectAllModels}
-          onDeselectAll={deselectAll}
+          onDeselectAll={(ids) => deselectAll(ids)}
         />
       ))}
     </div>

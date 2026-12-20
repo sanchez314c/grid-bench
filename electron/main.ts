@@ -1,7 +1,6 @@
 import { app, BrowserWindow, shell } from 'electron'
 import { join } from 'path'
 import { registerIpcHandlers } from './ipc-handlers'
-import { getSetting } from '../src/lib/db'
 
 let mainWindow: BrowserWindow | null = null
 

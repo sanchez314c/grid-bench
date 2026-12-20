@@ -6,8 +6,7 @@ import { discoverModels as discoverClaudeProxy } from '../src/services/claudePro
 import { streamChat as ollamaStream } from '../src/services/ollama'
 import { streamChat as betterclawStream } from '../src/services/betterclaw'
 import { streamChat as claudeProxyStream } from '../src/services/claudeProxy'
-import type { ModelInfo, BenchmarkSession, ModelResponse, ChatParams, StreamChunk, Provider } from '../src/types'
-import { v4 as uuidv4 } from 'uuid'
+import type { ModelInfo, BenchmarkSession, ModelResponse, ChatParams, StreamChunk } from '../src/types'
 
 // Track active abort controllers per request
 const abortControllers = new Map<string, AbortController>()
@@ -21,9 +20,9 @@ function getSettingOrDefault(key: string, fallback: string): string {
   }
 }
 
-function parseModelId(id: string): { baseUrl: string; provider: Provider; model: string } {
-  const [baseUrl, provider, ...rest] = id.split('|')
-  return { baseUrl, provider: provider as Provider, model: rest.join('|') }
+/** Validate that a requestId is safe to use as an IPC channel name suffix */
+function isValidRequestId(id: unknown): id is string {
+  return typeof id === 'string' && /^[0-9a-f-]{36}$/.test(id)
 }
 
 export function registerIpcHandlers(): void {
@@ -99,35 +98,43 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(
     'provider:chat',
     async (event, params: ChatParams): Promise<void> => {
+      // Validate requestId before using it as an IPC channel key to prevent injection
+      if (!isValidRequestId(params.requestId)) {
+        throw new Error('Invalid requestId')
+      }
+
       const controller = new AbortController()
       abortControllers.set(params.requestId, controller)
 
-      const { provider, baseUrl, model, systemPrompt, messages, temperature, maxTokens } = params
-      const parsed = parseModelId(`${baseUrl}|${provider}|${model}`)
-      const resolvedModel = parsed.model || model
+      const { provider, model } = params
+
+      const safeSend = (channel: string, payload?: unknown): void => {
+        if (!event.sender.isDestroyed()) {
+          event.sender.send(channel, payload)
+        }
+      }
 
       try {
         let generator: AsyncGenerator<StreamChunk, void, unknown>
 
         if (provider === 'ollama') {
-          generator = ollamaStream({ ...params, model: resolvedModel })
+          generator = ollamaStream({ ...params, model })
         } else if (provider === 'betterclaw') {
-          generator = betterclawStream({ ...params, model: resolvedModel })
+          generator = betterclawStream({ ...params, model })
         } else {
-          generator = claudeProxyStream({ ...params, model: resolvedModel })
+          generator = claudeProxyStream({ ...params, model })
         }
 
         for await (const chunk of generator) {
           if (controller.signal.aborted) break
-          // Forward chunk to renderer
-          event.sender.send(`chat:chunk:${params.requestId}`, chunk)
+          safeSend(`chat:chunk:${params.requestId}`, chunk)
         }
 
         // Send completion signal
-        event.sender.send(`chat:done:${params.requestId}`, null)
+        safeSend(`chat:done:${params.requestId}`, null)
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err)
-        event.sender.send(`chat:error:${params.requestId}`, { message })
+        safeSend(`chat:error:${params.requestId}`, { message })
       } finally {
         abortControllers.delete(params.requestId)
       }

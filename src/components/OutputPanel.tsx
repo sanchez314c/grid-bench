@@ -5,6 +5,7 @@ import { useBenchmarkStore } from '../stores/benchmarkStore'
 interface OutputEntry {
   requestId: string
   modelId: string
+  modelLabel: string
   output: string
   done: boolean
   streaming: boolean
@@ -116,6 +117,7 @@ function OutputCard({
             </pre>
             {entry.streaming && (
               <span
+                className="cursor-blink"
                 style={{
                   display: 'inline-block',
                   width: 8,
@@ -123,7 +125,6 @@ function OutputCard({
                   background: 'var(--color-accent)',
                   marginLeft: 2,
                   verticalAlign: 'text-bottom',
-                  animation: 'spin 1s linear infinite',
                   borderRadius: 1,
                 }}
               />
@@ -141,24 +142,19 @@ export function OutputPanel() {
   const { activeSession, outputs } = useBenchmarkStore()
 
   // Build flat list of output entries for display
-  // Each entry in outputs Map is keyed by requestId
-  const entries: OutputEntry[] = Array.from(outputs.entries()).map(([requestId, out]) => {
-    // Find the corresponding model from the session's model list
-    // We stored the modelId when calling updateOutput, but it's not in the Map key
-    // We'll use the availableModels as a heuristic and also track requestId→modelId mapping
-    // Actually we should track it properly — let me use a store field for this
-    return {
-      requestId,
-      modelId: requestId,
-      output: out.output,
-      done: out.done,
-      streaming: out.streaming,
-      latencyMs: out.latencyMs,
-      inputTokens: out.inputTokens,
-      outputTokens: out.outputTokens,
-      error: out.error,
-    }
-  })
+  // Each entry in outputs Map is keyed by requestId; OutputState carries modelId + modelLabel
+  const entries: OutputEntry[] = Array.from(outputs.entries()).map(([requestId, out]) => ({
+    requestId,
+    modelId: out.modelId,
+    modelLabel: out.modelLabel,
+    output: out.output,
+    done: out.done,
+    streaming: out.streaming,
+    latencyMs: out.latencyMs,
+    inputTokens: out.inputTokens,
+    outputTokens: out.outputTokens,
+    error: out.error,
+  }))
 
   if (!activeSession) {
     return (
@@ -210,7 +206,7 @@ export function OutputPanel() {
         <OutputCard
           key={entry.requestId}
           entry={entry}
-          modelLabel={entry.modelId}
+          modelLabel={entry.modelLabel}
         />
       ))}
     </div>

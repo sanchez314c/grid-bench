@@ -9,6 +9,7 @@
   --color-border-hi:   rgba(255, 255, 255, 0.12);
   --color-accent:      #00d4aa;
   --color-accent-dim:  rgba(0, 212, 170, 0.15);
+  --color-accent-border: rgba(0, 212, 170, 0.15);
   --color-text:        #e8e8f0;
   --color-muted:       #6b7280;
   --color-danger:      #f87171;
@@ -295,6 +296,7 @@ textarea.input {
 }
 
 .tab:hover { color: var(--color-text); }
+.tab:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
 
 .tab.active {
   color: var(--color-accent);
@@ -308,6 +310,12 @@ textarea.input {
   gap: 8px;
   cursor: pointer;
   padding: 4px 0;
+  border-radius: var(--radius-sm);
+  transition: background 0.15s;
+}
+
+.checkbox-wrapper:hover {
+  background: rgba(255,255,255,0.04);
 }
 
 .checkbox {
@@ -321,6 +329,17 @@ textarea.input {
   position: relative;
   flex-shrink: 0;
   transition: all 0.15s;
+  outline: none;
+}
+
+.checkbox:focus-visible {
+  box-shadow: 0 0 0 2px rgba(0, 212, 170, 0.35);
+  border-color: var(--color-accent);
+}
+
+.checkbox:hover:not(:checked) {
+  border-color: var(--color-accent);
+  background: var(--color-accent-dim);
 }
 
 .checkbox:checked {
@@ -418,4 +437,129 @@ textarea.input {
 
 .resize-handle:hover, .resize-handle.active {
   background: var(--color-accent);
+}
+
+/* ─── Button Focus ───────────────────────────────────────────────────────── */
+.btn:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.titlebar-btn:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+/* ─── Input Hover ────────────────────────────────────────────────────────── */
+.input:hover:not(:focus):not(:disabled) {
+  border-color: var(--color-border-hi);
+}
+
+/* ─── History item ───────────────────────────────────────────────────────── */
+.history-item {
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 2px;
+  transition: background 0.15s;
+  background: transparent;
+}
+
+.history-item:hover {
+  background: rgba(255,255,255,0.04);
+}
+
+.history-item:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+/* ─── Provider group button ──────────────────────────────────────────────── */
+.provider-group-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 5px 8px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: var(--color-muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  border-radius: var(--radius-sm);
+  transition: background 0.15s, color 0.15s;
+  font-family: var(--font-ui);
+}
+
+.provider-group-btn:hover {
+  background: rgba(255,255,255,0.04);
+  color: var(--color-text);
+}
+
+.provider-group-btn:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+/* ─── Skeleton loader ────────────────────────────────────────────────────── */
+@keyframes skeleton-shimmer {
+  0%   { background-position: -400px 0; }
+  100% { background-position: 400px 0; }
+}
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(255,255,255,0.03) 25%,
+    rgba(255,255,255,0.07) 50%,
+    rgba(255,255,255,0.03) 75%
+  );
+  background-size: 800px 100%;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+  border-radius: var(--radius-sm);
+}
+
+/* ─── Loading spinner (inline) ───────────────────────────────────────────── */
+.loading-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--color-muted);
+  font-size: 12px;
+  padding: 24px 12px;
+}
+
+/* ─── Empty state ────────────────────────────────────────────────────────── */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--color-muted);
+  font-size: 12px;
+  padding: 32px 16px;
+  text-align: center;
+}
+
+.empty-state-icon {
+  opacity: 0.25;
+  margin-bottom: 4px;
+}
+
+/* ─── Cursor blink (streaming) ───────────────────────────────────────────── */
+@keyframes cursor-blink {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0; }
+}
+
+.cursor-blink {
+  animation: cursor-blink 1s step-start infinite;
 }

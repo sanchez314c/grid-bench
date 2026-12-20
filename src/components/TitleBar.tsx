@@ -1,5 +1,5 @@
 import { Minus, Square, X, Maximize2 } from 'lucide-react'
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 
 declare global {
   interface Window {
@@ -9,16 +9,6 @@ declare global {
 
 export function TitleBar() {
   const [isMaximized, setIsMaximized] = useState(false)
-
-  useEffect(() => {
-    // Listen for maximize/unmaximize events to keep button state in sync
-    const handleResize = () => {
-      // We can't directly check isMaximized from renderer, but we
-      // toggle on click and assume it works
-    }
-    window.addEventListener('resize', handleResize)
-    return () => window.removeEventListener('resize', handleResize)
-  }, [])
 
   const handleMinimize = () => window.gridbench.windowMinimize()
 

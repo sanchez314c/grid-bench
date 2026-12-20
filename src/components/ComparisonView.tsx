@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useBenchmarkStore } from '../stores/benchmarkStore'
-import { X, Copy, Check } from 'lucide-react'
+import { X, Copy, Check, Loader2 } from 'lucide-react'
 import type { BenchmarkSession, ModelResponse } from '../types'
 
 export function ComparisonView() {
@@ -13,6 +13,7 @@ export function ComparisonView() {
   useEffect(() => {
     if (!comparisonSessionId) return
     setLoading(true)
+    setActiveTab(0)
     window.gridbench
       .getSession(comparisonSessionId)
       .then((d) => {
@@ -63,8 +64,8 @@ export function ComparisonView() {
         <div
           style={{
             padding: '10px 14px',
-            background: 'rgba(0,212,170,0.05)',
-            border: '1px solid rgba(0,212,170,0.15)',
+            background: 'var(--color-accent-dim)',
+            border: '1px solid var(--color-accent-border)',
             borderRadius: 'var(--radius-sm)',
             marginBottom: 16,
             fontFamily: 'var(--font-mono)',
@@ -100,14 +101,27 @@ export function ComparisonView() {
         {/* Content */}
         <div style={{ flex: 1, overflowY: 'auto', padding: '16px 0' }}>
           {loading && (
-            <div style={{ textAlign: 'center', color: 'var(--color-muted)', padding: 40 }}>
-              Loading session...
+            <div className="loading-state" style={{ padding: 40, flexDirection: 'column', gap: 12 }}>
+              <Loader2 size={24} className="animate-spin" style={{ color: 'var(--color-accent)' }} />
+              <span>Loading session...</span>
+              <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
+                {[100, 85, 92].map((w, i) => (
+                  <div key={i} className="skeleton" style={{ height: 32, width: `${w}%` }} />
+                ))}
+              </div>
             </div>
           )}
 
           {!loading && data && data.responses.length === 0 && (
-            <div style={{ textAlign: 'center', color: 'var(--color-muted)', padding: 40 }}>
-              No responses in this session.
+            <div className="empty-state" style={{ padding: 40 }}>
+              <div className="empty-state-icon">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+                  <rect x="3" y="3" width="18" height="18" rx="2"/>
+                  <path d="M9 9h6M9 13h4"/>
+                </svg>
+              </div>
+              <span style={{ color: 'var(--color-text)', fontSize: 12, fontWeight: 500 }}>No responses</span>
+              <span style={{ fontSize: 11 }}>This session has no model responses.</span>
             </div>
           )}
 

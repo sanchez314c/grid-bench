@@ -46,13 +46,14 @@ interface BenchmarkState {
   setModelsLoading(loading: boolean): void
   toggleModel(id: string): void
   selectAllModels(ids: string[]): void
-  deselectAll(): void
+  deselectAll(ids?: string[]): void
 
   startSession(prompt: string, systemPrompt: string): string
   updateOutput(requestId: string, modelId: string, chunk: StreamChunk): void
   setOutputError(requestId: string, modelId: string, error: string): void
   finalizeOutput(requestId: string, modelId: string, latencyMs: number): void
   decrementRunning(): void
+  finalizeSession(status: BenchmarkSession['status']): void
 
   setHistoryOpen(open: boolean): void
   loadHistory(): Promise<void>
@@ -98,11 +99,19 @@ export const useBenchmarkStore = create<BenchmarkState>((set, get) => ({
   },
 
   selectAllModels(ids) {
-    set({ selectedModelIds: new Set(ids) })
+    const next = new Set(get().selectedModelIds)
+    for (const id of ids) next.add(id)
+    set({ selectedModelIds: next })
   },
 
-  deselectAll() {
-    set({ selectedModelIds: new Set() })
+  deselectAll(ids?: string[]) {
+    if (!ids) {
+      set({ selectedModelIds: new Set() })
+      return
+    }
+    const next = new Set(get().selectedModelIds)
+    for (const id of ids) next.delete(id)
+    set({ selectedModelIds: next })
   },
 
   // ─── Session ────────────────────────────────────────────────────────────────
@@ -158,7 +167,7 @@ export const useBenchmarkStore = create<BenchmarkState>((set, get) => ({
     set({ outputs })
   },
 
-  setOutputError(requestId, modelId, error) {
+  setOutputError(requestId, _modelId, error) {
     const outputs = new Map(get().outputs)
     const existing = outputs.get(requestId)
     if (!existing) return
@@ -166,7 +175,7 @@ export const useBenchmarkStore = create<BenchmarkState>((set, get) => ({
     set({ outputs })
   },
 
-  finalizeOutput(requestId, modelId, latencyMs) {
+  finalizeOutput(requestId, _modelId, latencyMs) {
     const outputs = new Map(get().outputs)
     const existing = outputs.get(requestId)
     if (!existing) return
@@ -176,6 +185,12 @@ export const useBenchmarkStore = create<BenchmarkState>((set, get) => ({
 
   decrementRunning() {
     set((s) => ({ runningCount: Math.max(0, s.runningCount - 1) }))
+  },
+
+  finalizeSession(status) {
+    const session = get().activeSession
+    if (!session) return
+    set({ activeSession: { ...session, status } })
   },
 
   // ─── History ───────────────────────────────────────────────────────────────

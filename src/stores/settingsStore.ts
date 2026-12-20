@@ -42,7 +42,7 @@ export const useSettingsStore = create<SettingsState>((set, _get) => ({
       betterclawBaseUrl: betterclawBaseUrl ?? DEFAULTS.betterclawBaseUrl,
       claudeProxyBaseUrl: claudeProxyBaseUrl ?? DEFAULTS.claudeProxyBaseUrl,
       defaultTemperature: temperature ? parseFloat(temperature) : DEFAULTS.defaultTemperature,
-      defaultMaxTokens: maxTokens ? parseInt(maxTokens) : DEFAULTS.defaultMaxTokens,
+      defaultMaxTokens: maxTokens ? parseInt(maxTokens, 10) : DEFAULTS.defaultMaxTokens,
       loaded: true,
     })
   },
@@ -59,7 +59,11 @@ export const useSettingsStore = create<SettingsState>((set, _get) => ({
       defaultTemperature: 'temperature',
       defaultMaxTokens: 'maxTokens',
     }
-    const settingKey = settingKeyMap[key]
+    const settingKey = settingKeyMap[key as string]
+    if (!settingKey) {
+      console.warn(`[settingsStore] No DB mapping for key: ${String(key)}`)
+      return
+    }
     await window.gridbench.setSetting(settingKey, String(value))
     set({ [key]: value })
   },

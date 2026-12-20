@@ -1,4 +1,4 @@
-import { X, Github } from 'lucide-react'
+import { X, ExternalLink } from 'lucide-react'
 import { useState, useEffect } from 'react'
 
 export function AboutModal() {
@@ -44,19 +44,7 @@ export function AboutModal() {
 
         {/* Version */}
         <div style={{ marginBottom: 16 }}>
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              padding: '3px 10px',
-              background: 'rgba(0,212,170,0.1)',
-              border: '1px solid rgba(0,212,170,0.2)',
-              borderRadius: 999,
-              fontSize: 12,
-              fontFamily: 'var(--font-mono)',
-              color: 'var(--color-accent)',
-            }}
-          >
+          <span className="badge badge-accent" style={{ padding: '3px 10px', borderRadius: 999 }}>
             v1.0.0
           </span>
         </div>
@@ -105,7 +93,7 @@ export function AboutModal() {
           </span>
           <div style={{ display: 'flex', gap: 8 }}>
             <button className="btn btn-ghost" style={{ fontSize: 12, padding: '5px 12px' }}>
-              <Github size={13} />
+              <ExternalLink size={13} />
               GitHub
             </button>
           </div>

@@ -70,7 +70,7 @@ export function saveSession(session: BenchmarkSession, responses: ModelResponse[
   `)
 
   const insertResponse = db.prepare(`
-    INSERT INTO responses
+    INSERT OR IGNORE INTO responses
       (id, session_id, model, provider, output, latency_ms, input_tokens, output_tokens, error, created_at)
     VALUES
       (@id, @sessionId, @model, @provider, @output, @latencyMs, @inputTokens, @outputTokens, @error, @createdAt)
@@ -201,12 +201,19 @@ export function setSetting(key: string, value: string): void {
 // ─── Mappers ─────────────────────────────────────────────────────────────────
 
 function mapDbSession(row: DbSessionRow): BenchmarkSession & { responseCount: number } {
+  let models: string[] = []
+  try {
+    const parsed = JSON.parse(row.models)
+    if (Array.isArray(parsed)) models = parsed as string[]
+  } catch {
+    // Corrupt row — return empty models list rather than crashing main process
+  }
   return {
     id: row.id,
     createdAt: row.created_at,
     prompt: row.prompt,
     systemPrompt: row.system_prompt ?? '',
-    models: JSON.parse(row.models) as string[],
+    models,
     status: row.status as BenchmarkSession['status'],
     responseCount: row.responseCount,
   }

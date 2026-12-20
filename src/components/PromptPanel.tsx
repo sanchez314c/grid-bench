@@ -1,8 +1,9 @@
 import { Play, Square, RotateCcw } from 'lucide-react'
 import { useState, useCallback, useRef } from 'react'
+import { v4 as uuidv4 } from 'uuid'
 import { useBenchmarkStore } from '../stores/benchmarkStore'
 import { useSettingsStore } from '../stores/settingsStore'
-import type { StreamChunk } from '../types'
+import type { StreamChunk, ModelResponse, BenchmarkSession } from '../types'
 
 export function PromptPanel() {
   const {
@@ -13,6 +14,7 @@ export function PromptPanel() {
     setOutputError,
     finalizeOutput,
     decrementRunning,
+    finalizeSession,
     activeSession,
   } = useBenchmarkStore()
 
@@ -27,12 +29,46 @@ export function PromptPanel() {
   // Map: requestId → startTime
   const startTimes = useRef<Map<string, number>>(new Map())
   const abortRef = useRef(false)
+  // Shared mutable counter for in-flight requests (avoids stale-closure race on local `pending`)
+  const pendingRef = useRef(0)
+
+  // Persists the session to DB once all in-flight requests complete
+  const persistSession = useCallback(async (aborted: boolean) => {
+    const state = useBenchmarkStore.getState()
+    const session = state.activeSession
+    if (!session) return
+
+    const status: BenchmarkSession['status'] = aborted ? 'aborted' : 'complete'
+    finalizeSession(status)
+
+    const responses: ModelResponse[] = Array.from(state.outputs.entries()).map(
+      ([, out]) => ({
+        id: uuidv4(),
+        sessionId: session.id,
+        model: out.modelId,
+        provider: out.modelId.split('|')[1] as ModelResponse['provider'],
+        output: out.output,
+        latencyMs: out.latencyMs,
+        inputTokens: out.inputTokens,
+        outputTokens: out.outputTokens,
+        error: out.error,
+        createdAt: Date.now(),
+      })
+    )
+
+    // Write updated status to session before saving
+    const finalSession: BenchmarkSession = { ...session, status }
+    await window.gridbench.saveSession(finalSession, responses).catch((err: unknown) => {
+      console.error('[PromptPanel] Failed to save session:', err)
+    })
+  }, [finalizeSession])
 
   const runBenchmark = useCallback(async () => {
     const selected = Array.from(selectedModelIds)
     if (!userPrompt.trim() || selected.length === 0) return
 
     abortRef.current = false
+    pendingRef.current = selected.length
     setRunning(true)
     requestIdMap.current.clear()
     startTimes.current.clear()
@@ -43,7 +79,6 @@ export function PromptPanel() {
     // Now get the request IDs from the store
     const outputs = useBenchmarkStore.getState().outputs
     const messages = [{ role: 'user' as const, content: userPrompt.trim() }]
-    let pending = selected.length
 
     // Build modelId → requestId map
     for (const [requestId, out] of outputs.entries()) {
@@ -53,27 +88,33 @@ export function PromptPanel() {
 
     for (const modelId of selected) {
       if (abortRef.current) break
-      runModel(modelId, messages, pending).catch(() => {
-        pending--
+      runModel(modelId, messages).catch(() => {
+        pendingRef.current--
         decrementRunning()
-        if (pending <= 0) setRunning(false)
+        if (pendingRef.current <= 0) {
+          setRunning(false)
+          persistSession(abortRef.current)
+        }
       })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedModelIds, availableModels, userPrompt, systemPrompt, defaultTemperature, defaultMaxTokens])
+  }, [selectedModelIds, availableModels, userPrompt, systemPrompt, defaultTemperature, defaultMaxTokens, persistSession])
 
   const runModel = useCallback(
     async (
       modelId: string,
-      messages: Array<{ role: 'user' | 'assistant' | 'system'; content: string }>,
-      pending: number
+      messages: Array<{ role: 'user' | 'assistant' | 'system'; content: string }>
     ) => {
       if (abortRef.current) {
+        pendingRef.current--
         decrementRunning()
+        if (pendingRef.current <= 0) setRunning(false)
         return
       }
 
-      const requestId = requestIdMap.current.get(modelId)!
+      const requestId = requestIdMap.current.get(modelId)
+      if (!requestId) return
+
       const model = availableModels.find((m) => m.id === modelId)
       if (!model) return
 
@@ -96,9 +137,12 @@ export function PromptPanel() {
             if (chunk.done) {
               const latencyMs = Date.now() - (startTimes.current.get(requestId) ?? Date.now())
               finalizeOutput(requestId, modelId, latencyMs)
-              pending--
+              pendingRef.current--
               decrementRunning()
-              if (pending <= 0) setRunning(false)
+              if (pendingRef.current <= 0) {
+                setRunning(false)
+                persistSession(abortRef.current)
+              }
             } else if (chunk.delta) {
               updateOutput(requestId, modelId, chunk)
             }
@@ -107,13 +151,16 @@ export function PromptPanel() {
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err)
         setOutputError(requestId, modelId, msg)
-        pending--
+        pendingRef.current--
         decrementRunning()
-        if (pending <= 0) setRunning(false)
+        if (pendingRef.current <= 0) {
+          setRunning(false)
+          persistSession(abortRef.current)
+        }
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [availableModels, defaultTemperature, defaultMaxTokens, systemPrompt]
+    [availableModels, defaultTemperature, defaultMaxTokens, systemPrompt, persistSession]
   )
 
   const abortAll = useCallback(() => {
@@ -121,8 +168,16 @@ export function PromptPanel() {
     for (const requestId of requestIdMap.current.values()) {
       window.gridbench.abortChat(requestId)
     }
-    setRunning(false)
-  }, [])
+    // pendingRef may still be > 0 here; the individual stream callbacks will
+    // decrement and persist when they drain. Force-close only if nothing is left.
+    if (pendingRef.current <= 0) {
+      setRunning(false)
+      persistSession(true)
+    } else {
+      // Running(false) will be called by the last callback to complete
+      setRunning(false)
+    }
+  }, [persistSession])
 
   const resetSession = useCallback(() => {
     setUserPrompt('')

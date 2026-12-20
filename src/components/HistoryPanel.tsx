@@ -27,19 +27,23 @@ export function HistoryPanel() {
   } = useBenchmarkStore()
 
   const [localSearch, setLocalSearch] = useState('')
+  const [historyLoading, setHistoryLoading] = useState(false)
 
   useEffect(() => {
     if (historyOpen) {
-      loadHistory()
+      setHistoryLoading(true)
+      loadHistory().finally(() => setHistoryLoading(false))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [historyOpen])
 
-  const handleSearch = useCallback(() => {
+  const handleSearch = useCallback(async () => {
     setHistorySearch(localSearch)
-    setTimeout(() => loadHistory(), 0)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [localSearch])
+    // getSessions is called directly with the current search string so we
+    // don't race against store state being flushed before loadHistory reads it
+    const sessions = await window.gridbench.getSessions(localSearch || undefined)
+    useBenchmarkStore.setState({ historySessions: sessions })
+  }, [localSearch, setHistorySearch])
 
   const handleDelete = useCallback(async (id: string, e: MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation()
@@ -136,28 +140,32 @@ export function HistoryPanel() {
 
       {/* Session list */}
       <div style={{ flex: 1, overflowY: 'auto', padding: '4px 8px' }}>
-        {historySessions.length === 0 && (
-          <div style={{ padding: '24px', textAlign: 'center', color: 'var(--color-muted)', fontSize: 12 }}>
-            No sessions yet. Run a benchmark to get started.
+        {historyLoading && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '8px 2px' }}>
+            {[100, 85, 92].map((w, i) => (
+              <div key={i} className="skeleton" style={{ height: 48, width: `${w}%` }} />
+            ))}
           </div>
         )}
 
-        {historySessions.map((session) => (
+        {!historyLoading && historySessions.length === 0 && (
+          <div className="empty-state">
+            <div className="empty-state-icon">
+              <Clock size={28} />
+            </div>
+            <span style={{ color: 'var(--color-text)', fontSize: 12, fontWeight: 500 }}>No sessions yet</span>
+            <span style={{ fontSize: 11 }}>Run a benchmark to get started.</span>
+          </div>
+        )}
+
+        {!historyLoading && historySessions.map((session) => (
           <div
             key={session.id}
+            className="history-item"
             onClick={() => setComparisonSession(session.id)}
-            style={{
-              padding: '8px 10px',
-              borderRadius: 6,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'flex-start',
-              gap: 8,
-              marginBottom: 2,
-              transition: 'background 0.12s',
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.04)')}
-            onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => e.key === 'Enter' && setComparisonSession(session.id)}
           >
             <div style={{ flex: 1, minWidth: 0 }}>
               <div
@@ -190,7 +198,7 @@ export function HistoryPanel() {
 
             <button
               className="btn btn-danger btn-icon"
-              onClick={(e) => handleDelete(session.id, e)}
+              onClick={(e) => handleDelete(session.id, e as MouseEvent<HTMLButtonElement>)}
               title="Delete session"
               style={{ height: 24, padding: 4, flexShrink: 0 }}
             >

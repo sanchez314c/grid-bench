@@ -22,14 +22,19 @@ export function SettingsModal() {
   const { loaded, load } = useSettingsStore()
 
   useEffect(() => {
-    if (open && !loaded) {
-      load().then(() => {
-        setOllamaUrl(useSettingsStore.getState().ollamaBaseUrl)
-        setBetterclawUrl(useSettingsStore.getState().betterclawBaseUrl)
-        setClaudeProxyUrl(useSettingsStore.getState().claudeProxyBaseUrl)
-        setTemperature(String(useSettingsStore.getState().defaultTemperature))
-        setMaxTokens(String(useSettingsStore.getState().defaultMaxTokens))
-      })
+    if (!open) return
+    const syncFromStore = () => {
+      const s = useSettingsStore.getState()
+      setOllamaUrl(s.ollamaBaseUrl)
+      setBetterclawUrl(s.betterclawBaseUrl)
+      setClaudeProxyUrl(s.claudeProxyBaseUrl)
+      setTemperature(String(s.defaultTemperature))
+      setMaxTokens(String(s.defaultMaxTokens))
+    }
+    if (loaded) {
+      syncFromStore()
+    } else {
+      load().then(syncFromStore)
     }
   }, [open, loaded, load])
 
